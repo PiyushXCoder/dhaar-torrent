@@ -11,16 +11,14 @@ use dhaar_torrent::{
     status::{DownloadState, DownloadStatus},
 };
 use iced::{
-    Background, Border, Color, Element, Font, Gradient, Length, Subscription, Task, Theme,
+    Background, Border, Color, Element, Font, Length, Subscription, Task, Theme,
     font::{Family, Weight},
-    gradient,
     widget::{button, column, container, progress_bar, row, scrollable, text},
 };
 use tokio::runtime::Runtime;
 
-/// JetBrains Mono Nerd Font, bundled rather than looked up by name: the icon
-/// glyphs live in the Unicode private use area, so a machine without the font
-/// renders them as tofu rather than falling back to anything sensible.
+/// JetBrains Mono, bundled rather than looked up by name so the window looks
+/// the same on every machine and the counters line up digit for digit.
 const FONT_REGULAR: &[u8] = include_bytes!("../fonts/JetBrainsMonoNerdFontPropo-Regular.ttf");
 const FONT_BOLD: &[u8] = include_bytes!("../fonts/JetBrainsMonoNerdFontPropo-Bold.ttf");
 
@@ -39,11 +37,8 @@ const UI_FONT_BOLD: Font = Font {
     ..Font::DEFAULT
 };
 
-/// Dracula's green, and the cyan it gets graded into across the progress bar.
-const GREEN: Color = Color::from_rgb(0.314, 0.980, 0.482);
-const CYAN: Color = Color::from_rgb(0.545, 0.914, 0.992);
-const PINK: Color = Color::from_rgb(1.0, 0.475, 0.776);
-const MUTED: Color = Color::from_rgb(0.68, 0.70, 0.80);
+/// Secondary text: state labels and the less important counters.
+const MUTED: Color = Color::from_rgb(0.62, 0.62, 0.62);
 
 /// How often the window redraws. The library samples its own status once a
 /// second, so asking more often only repeats values.
@@ -173,72 +168,37 @@ impl Client {
     }
 
     fn theme(&self) -> Theme {
-        Theme::Dracula
+        Theme::Dark
     }
 
     fn view(&self) -> Element<'_, Message> {
         let header = row(vec![
-            text("󰇚 dhaar")
-                .size(46)
-                .font(UI_FONT_BOLD)
-                .color(GREEN)
-                .into(),
-            text(format!("{} active", self.downloads.len()))
-                .size(16)
+            text("Downloads").size(20).font(UI_FONT_BOLD).into(),
+            text(format!("({})", self.downloads.len()))
+                .size(14)
                 .color(MUTED)
                 .width(Length::Fill)
                 .into(),
-            button(text("󰐕 add torrent").size(18).font(UI_FONT_BOLD))
-                .padding([12, 20])
-                .style(square(button::primary))
+            button(text("Add torrent").size(14))
+                .padding([6, 14])
                 .on_press(Message::AddTorrent)
                 .into(),
         ])
-        .spacing(18)
+        .spacing(8)
         .align_y(iced::Alignment::Center);
 
         let mut rows: Vec<Element<'_, Message>> = vec![header.into()];
 
         if let Some(error) = self.error.as_ref() {
-            rows.push(
-                container(text(format!("󰀦 {error}")).size(15).color(PINK))
-                    .padding(14)
-                    .width(Length::Fill)
-                    .style(|_| container::Style {
-                        background: Some(Background::Color(Color { a: 0.14, ..PINK })),
-                        border: Border {
-                            color: PINK,
-                            width: 1.0,
-                            radius: 0.0.into(),
-                        },
-                        ..container::Style::default()
-                    })
-                    .into(),
-            );
+            rows.push(text(error.clone()).size(14).style(text::danger).into());
         }
 
         if self.downloads.is_empty() {
             rows.push(
-                container(
-                    column(vec![
-                        text("󰇧").size(72).color(MUTED).into(),
-                        text("nothing downloading yet")
-                            .size(22)
-                            .font(UI_FONT_BOLD)
-                            .color(MUTED)
-                            .into(),
-                        text("hit 󰐕 add torrent and pick a .torrent file")
-                            .size(15)
-                            .color(MUTED)
-                            .into(),
-                    ])
-                    .spacing(10)
-                    .align_x(iced::Alignment::Center),
-                )
-                .padding(50)
-                .width(Length::Fill)
-                .align_x(iced::Alignment::Center)
-                .into(),
+                text("No downloads. Use Add torrent to open a .torrent file.")
+                    .size(14)
+                    .color(MUTED)
+                    .into(),
             );
         }
 
@@ -249,49 +209,9 @@ impl Client {
                 .map(|(index, entry)| entry.view(index)),
         );
 
-        container(scrollable(column(rows).spacing(22)).height(Length::Fill))
-            .padding(30)
+        container(scrollable(column(rows).spacing(12)).height(Length::Fill))
+            .padding(16)
             .into()
-    }
-}
-
-/// The filled part of the bar, graded green to cyan so it reads as motion in a
-/// still screenshot. `progress_bar::success` would give a flat green if this
-/// ever needs to be calmer.
-fn bar_style(_theme: &Theme) -> progress_bar::Style {
-    progress_bar::Style {
-        // Transparent: the track is the container behind this, so that the
-        // rounded corners clip the fill rather than being painted over.
-        background: Background::Color(Color::TRANSPARENT),
-        bar: Background::Gradient(Gradient::Linear(
-            gradient::Linear::new(std::f32::consts::FRAC_PI_2)
-                .add_stop(0.0, GREEN)
-                .add_stop(1.0, CYAN),
-        )),
-        border: Border::default(),
-    }
-}
-
-/// The track behind the bar. Drawn as its own container because a translucent
-/// `background` on the bar itself would sit under the fill as well.
-fn track_style(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.07))),
-        ..container::Style::default()
-    }
-}
-
-/// Wraps one of iced's built-in button styles and flattens its corners, so the
-/// buttons match the square cards rather than the theme's rounded default.
-fn square(
-    base: impl Fn(&Theme, button::Status) -> button::Style,
-) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |theme, status| button::Style {
-        border: Border {
-            radius: 0.0.into(),
-            ..base(theme, status).border
-        },
-        ..base(theme, status)
     }
 }
 
@@ -300,9 +220,9 @@ fn card_style(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(palette.background.weak.color)),
         border: Border {
-            color: Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            color: palette.background.strong.color,
             width: 1.0,
-            radius: 0.0.into(),
+            radius: 2.0.into(),
         },
         ..container::Style::default()
     }
@@ -314,100 +234,64 @@ impl Entry {
 
         let heading = row(vec![
             text(self.name.clone())
-                .size(21)
+                .size(15)
                 .font(UI_FONT_BOLD)
                 .width(Length::Fill)
                 .into(),
-            text(describe(&status))
-                .size(15)
-                .color(state_color(&status))
-                .into(),
-            button(text("󰅖").size(17))
-                .padding([8, 14])
-                .style(square(button::danger))
+            text(describe(&status)).size(13).color(MUTED).into(),
+            button(text("Remove").size(13))
+                .padding([4, 10])
+                .style(button::secondary)
                 .on_press(Message::Remove(index))
                 .into(),
         ])
-        .spacing(14)
+        .spacing(12)
         .align_y(iced::Alignment::Center);
 
-        // The number people screenshot, so it gets to be the only large thing
-        // in the card besides the title.
-        let hero = row(vec![
-            text(rate(status.download_rate))
-                .size(40)
-                .font(UI_FONT_BOLD)
-                .color(GREEN)
-                .into(),
-            text(format!("󰕒 {}", rate(status.upload_rate)))
-                .size(17)
-                .color(CYAN)
-                .width(Length::Fill)
-                .into(),
-            text(format!("{:.1}%", status.progress() * 100.0))
-                .size(30)
-                .font(UI_FONT_BOLD)
-                .into(),
-        ])
-        .spacing(16)
-        .align_y(iced::Alignment::Center);
-
-        let bar = container(
-            progress_bar(0.0..=1.0, status.progress() as f32)
-                .girth(26)
-                .style(bar_style),
-        )
-        .style(track_style);
+        let bar = progress_bar(0.0..=1.0, status.progress() as f32).girth(6);
 
         container(
             column(vec![
                 heading.into(),
-                hero.into(),
                 bar.into(),
                 text(format!(
-                    "󰄷 {}/{} pieces   󰀉 {} peers   󰑮 {} in flight",
-                    status.pieces.completed_pieces,
-                    status.pieces.total_pieces,
-                    status.active_peers,
-                    status.in_flight_pieces,
-                ))
-                .size(15)
-                .color(MUTED)
-                .into(),
-                text(format!(
-                    "󰋊 {} of {}   󰩹 {} wasted   󰀪 {} failed hashes",
+                    "{:.1}%  ·  {} of {}  ·  down {}  ·  up {}",
+                    status.progress() * 100.0,
                     bytes(status.pieces.verified_bytes),
                     bytes(status.pieces.total_bytes),
+                    rate(status.download_rate),
+                    rate(status.upload_rate),
+                ))
+                .size(13)
+                .into(),
+                text(format!(
+                    "{} peers  ·  {}/{} pieces  ·  {} in flight  ·  {} wasted  ·  {} hash failures",
+                    status.active_peers,
+                    status.pieces.completed_pieces,
+                    status.pieces.total_pieces,
+                    status.in_flight_pieces,
                     bytes(status.wasted_bytes),
                     status.hash_failures,
                 ))
-                .size(15)
+                .size(13)
                 .color(MUTED)
                 .into(),
             ])
-            .spacing(12),
+            .spacing(8),
         )
-        .padding(22)
+        .padding(12)
+        .width(Length::Fill)
         .style(card_style)
         .into()
     }
 }
 
-fn describe(status: &DownloadStatus) -> String {
-    let state = match status.state {
-        DownloadState::Starting => "⏳ starting",
-        DownloadState::Downloading => "🔥 downloading",
-        DownloadState::Finalizing => "🧩 finalizing",
-        DownloadState::Seeding => "🌱 seeding",
-    };
-    state.to_owned()
-}
-
-fn state_color(status: &DownloadStatus) -> Color {
+fn describe(status: &DownloadStatus) -> &'static str {
     match status.state {
-        DownloadState::Starting | DownloadState::Finalizing => MUTED,
-        DownloadState::Downloading => CYAN,
-        DownloadState::Seeding => GREEN,
+        DownloadState::Starting => "Starting",
+        DownloadState::Downloading => "Downloading",
+        DownloadState::Finalizing => "Finalizing",
+        DownloadState::Seeding => "Seeding",
     }
 }
 
