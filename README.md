@@ -8,7 +8,7 @@
 
 An unserious torrent client written in Rust. Built for fun.
 
-![the reference GUI client, pulling an Ubuntu ISO at 11.7 MiB/s](https://raw.githubusercontent.com/PiyushXCoder/dhaar-torrent/master/assets/dhaar-gui.gif)
+![the reference GUI client downloading an Ubuntu ISO](https://raw.githubusercontent.com/PiyushXCoder/dhaar-torrent/master/assets/dhaar-gui.png)
 
 ## Status
 
