@@ -5,6 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/dhaar-torrent.svg?logo=rust)](https://crates.io/crates/dhaar-torrent)
 [![docs.rs](https://img.shields.io/docsrs/dhaar-torrent?logo=docsdotrs)](https://docs.rs/dhaar-torrent)
 [![YouTube](https://img.shields.io/badge/YouTube-build%20log-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLCjPsGYL4lfFoyjCFFrf8qKf20SaW6qfz)
+[![Blog](https://img.shields.io/badge/blog-write--up-0A66C2?logo=rss&logoColor=white)](https://piyushxcoder.in/blog/bittorrent-client-in-rust/)
 
 An unserious torrent client written in Rust. Built for fun.
 
